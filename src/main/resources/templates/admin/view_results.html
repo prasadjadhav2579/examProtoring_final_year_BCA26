@@ -46,6 +46,7 @@
                         <th scope="col">Raw Score</th>
                         <th scope="col">Percentage</th>
                         <th scope="col">Submission Time</th>
+                        <th scope="col">Feedback</th>
                     </tr>
                     </thead>
                     <tbody>
@@ -75,6 +76,9 @@
 
                         <!-- Submission Time -->
                         <td th:text="${#temporals.format(result.submissionTime, 'dd-MMM-yyyy HH:mm')}">25-Oct-2025 14:30</td>
+                        <td>
+                            <a th:href="@{/admin/proctoring/{id}(id=${result.id})}" class="btn btn-sm btn-outline-dark">Open</a>
+                        </td>
                     </tr>
                     </tbody>
                 </table>

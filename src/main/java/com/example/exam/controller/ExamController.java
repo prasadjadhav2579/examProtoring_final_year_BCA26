@@ -2,6 +2,7 @@ package com.example.exam.controller;
 
 import com.example.exam.model.*;
 import com.example.exam.repository.*;
+import com.example.exam.service.ProctoringService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -34,6 +35,9 @@ public class ExamController {
     @Autowired
     private ExamAnswerRepository examAnswerRepository;
 
+    @Autowired
+    private ProctoringService proctoringService;
+
     @GetMapping("/{examId}")
     public String getExamPage(@PathVariable Long examId, Model model) {
 
@@ -54,11 +58,18 @@ public class ExamController {
         questions.size(); // This forces the collection to load
         model.addAttribute("questions", questions);
 
+        ExamResult examAttempt = proctoringService.initializeAttempt(student, exam);
+        model.addAttribute("examAttempt", examAttempt);
+        model.addAttribute("warningThreshold", proctoringService.getWarningThreshold());
+
         return "student/exam_page";
     }
 
     @PostMapping("/submit")
     public String submitExam(@RequestParam Long examId,
+                             @RequestParam Long resultId,
+                             @RequestParam(defaultValue = "false") boolean autoSubmitted,
+                             @RequestParam(required = false) String submittedReason,
                              @RequestParam Map<String, String> submittedAnswers,
                              RedirectAttributes redirectAttributes) {
 
@@ -70,55 +81,24 @@ public class ExamController {
         Exam exam = examRepository.findById(examId)
                 .orElseThrow(() -> new IllegalArgumentException("Invalid exam Id:" + examId));
 
-        int totalMarks = 0;
-        int scoreAchieved = 0;
-
-        // Create the result object *before* the loop
-        ExamResult result = new ExamResult();
-        result.setStudent(student);
-        result.setExam(exam);
-        result.setSubmissionTime(LocalDateTime.now());
-
-
-        // First, save the result to get an ID
-        examResultRepository.save(result);
-
-        // Loop through all questions in the exam
-        for (Question question : exam.getQuestions()) {
-            totalMarks += question.getMarks();
-            String answerKey = "q_" + question.getId();
-
-            int selectedOption = 0; // Default to 0 (unanswered)
-
-            if (submittedAnswers.containsKey(answerKey)) {
-                try {
-                    selectedOption = Integer.parseInt(submittedAnswers.get(answerKey));
-                } catch (NumberFormatException e) {
-                    selectedOption = 0; // Handle invalid data just in case
-                }
-
-                if (selectedOption == question.getCorrectAnswer()) {
-                    scoreAchieved += question.getMarks();
-                }
-            }
-
-
-            ExamAnswer examAnswer = new ExamAnswer(result, question, selectedOption);
-            examAnswerRepository.save(examAnswer);
-            result.addAnswer(examAnswer);
-        }
-
-        // Now, update the result with the final score and save again
-        result.setScoreAchieved(scoreAchieved);
-        result.setTotalMarks(totalMarks);
-        examResultRepository.save(result);
+        ExamResult result = proctoringService.finalizeSubmission(
+                student,
+                resultId,
+                exam,
+                submittedAnswers,
+                autoSubmitted,
+                submittedReason
+        );
 
         // Pass data to the result page
-        redirectAttributes.addFlashAttribute("score", scoreAchieved);
-        redirectAttributes.addFlashAttribute("total", totalMarks);
+        redirectAttributes.addFlashAttribute("score", result.getScoreAchieved());
+        redirectAttributes.addFlashAttribute("total", result.getTotalMarks());
 
         // Pass the result ID for the review button
         redirectAttributes.addFlashAttribute("resultId", result.getId());
+        redirectAttributes.addFlashAttribute("submittedReason", result.getSubmittedReason());
+        redirectAttributes.addFlashAttribute("warningCount", result.getWarningCount());
+        redirectAttributes.addFlashAttribute("autoSubmitted", result.isAutoSubmitted());
 
         return "redirect:/student/result";
     }

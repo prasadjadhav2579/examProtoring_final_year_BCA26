@@ -2,11 +2,13 @@ package com.example.exam.controller;
 
 import com.example.exam.model.Exam;
 import com.example.exam.model.ExamResult;
+import com.example.exam.model.FeedbackReport;
 import com.example.exam.model.User;
 import com.example.exam.repository.ExamRepository;
 import com.example.exam.repository.ExamResultRepository;
 import com.example.exam.repository.UserRepository;
 import com.example.exam.service.FileStorageService;
+import com.example.exam.service.ProctoringService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -40,6 +42,9 @@ public class StudentController {
     private FileStorageService fileStorageService;
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private ProctoringService proctoringService;
 
     /**
      * Helper method to get the currently authenticated user
@@ -209,10 +214,26 @@ public class StudentController {
         // It gets its data from FlashAttributes ( ExamController)
         return "student/result";
     }
+
+    @GetMapping("/feedback/{resultId}")
+    public String showFeedbackReport(@PathVariable Long resultId, Model model) {
+        User student = getAuthenticatedUser();
+        ExamResult result = examResultRepository.findById(resultId)
+                .orElseThrow(() -> new IllegalArgumentException("Invalid result Id: " + resultId));
+
+        if (!result.getStudent().getId().equals(student.getId())) {
+            return "redirect:/student/dashboard?error=unauthorized";
+        }
+
+        FeedbackReport feedbackReport = result.getFeedbackReport() != null
+                ? result.getFeedbackReport()
+                : proctoringService.buildFeedbackReport(result);
+
+        model.addAttribute("result", result);
+        model.addAttribute("feedbackReport", feedbackReport);
+        model.addAttribute("violations", proctoringService.getViolations(result));
+        model.addAttribute("screenshots", proctoringService.getScreenshots(result));
+        return "student/feedback_report";
+    }
 }
 
-/***
- Subscribe Lazycoder - https://www.youtube.com/c/LazyCoderOnline?sub_confirmation=1
- whatsapp - https://wa.me/919572181024
- email - wapka1503@gmail.com
- ***/

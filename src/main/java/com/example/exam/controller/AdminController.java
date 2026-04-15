@@ -2,12 +2,14 @@ package com.example.exam.controller;
 
 import com.example.exam.model.Exam;
 import com.example.exam.model.ExamResult;
+import com.example.exam.model.FeedbackReport;
 import com.example.exam.model.Question;
 import com.example.exam.model.User;
 import com.example.exam.repository.ExamRepository;
 import com.example.exam.repository.ExamResultRepository;
 import com.example.exam.repository.QuestionRepository;
 import com.example.exam.repository.UserRepository;
+import com.example.exam.service.ProctoringService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -17,7 +19,9 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -39,6 +43,9 @@ public class AdminController {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private ProctoringService proctoringService;
 
     @GetMapping("/dashboard")
     public String adminDashboard(Model model) {
@@ -282,6 +289,57 @@ public class AdminController {
             redirectAttributes.addFlashAttribute("errorMessage", "An error occurred while trying to reset the password.");
         }
         return "redirect:/admin/students";
+    }
+
+    @GetMapping("/proctoring")
+    public String getProctoringDashboard(@RequestParam(value = "search", required = false) String search, Model model) {
+        List<ExamResult> results = (search == null || search.isBlank())
+                ? examResultRepository.findByStatusOrderBySubmissionTimeDesc(com.example.exam.model.ExamStatus.SUBMITTED)
+                : examResultRepository.findByStudent_FullNameContainingIgnoreCaseOrStudent_UsernameContainingIgnoreCaseOrderBySubmissionTimeDesc(search, search);
+
+        List<ExamResult> autoSubmittedResults = examResultRepository.findByStatusOrderBySubmissionTimeDesc(com.example.exam.model.ExamStatus.AUTO_SUBMITTED);
+        if (search == null || search.isBlank()) {
+            results.addAll(autoSubmittedResults);
+            results = results.stream()
+                    .sorted((left, right) -> {
+                        if (left.getSubmissionTime() == null && right.getSubmissionTime() == null) {
+                            return 0;
+                        }
+                        if (left.getSubmissionTime() == null) {
+                            return 1;
+                        }
+                        if (right.getSubmissionTime() == null) {
+                            return -1;
+                        }
+                        return right.getSubmissionTime().compareTo(left.getSubmissionTime());
+                    })
+                    .collect(Collectors.collectingAndThen(Collectors.toMap(
+                            ExamResult::getId,
+                            value -> value,
+                            (left, right) -> left,
+                            LinkedHashMap::new
+                    ), map -> map.values().stream().toList()));
+        }
+
+        model.addAttribute("results", results);
+        model.addAttribute("search", search);
+        return "admin/proctoring_dashboard";
+    }
+
+    @GetMapping("/proctoring/{resultId}")
+    public String getProctoringDetails(@PathVariable Long resultId, Model model) {
+        ExamResult result = examResultRepository.findById(resultId)
+                .orElseThrow(() -> new IllegalArgumentException("Invalid result Id: " + resultId));
+
+        FeedbackReport feedbackReport = result.getFeedbackReport() != null
+                ? result.getFeedbackReport()
+                : proctoringService.buildFeedbackReport(result);
+
+        model.addAttribute("result", result);
+        model.addAttribute("feedbackReport", feedbackReport);
+        model.addAttribute("violations", proctoringService.getViolations(result));
+        model.addAttribute("screenshots", proctoringService.getScreenshots(result));
+        return "admin/proctoring_detail";
     }
 }
 

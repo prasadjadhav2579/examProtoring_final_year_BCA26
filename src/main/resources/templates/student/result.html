@@ -69,6 +69,20 @@
             </div>
             <div class="score-raw" th:text="|${score} out of ${total} points|">15 / 20</div>
 
+            <div class="mt-4">
+              <span class="badge rounded-pill text-bg-warning me-2">
+                <i class="bi bi-shield-exclamation me-1"></i>
+                <span th:text="${warningCount != null ? warningCount : 0}">0</span> Warnings
+              </span>
+              <span class="badge rounded-pill" th:classappend="${autoSubmitted ? 'text-bg-danger' : 'text-bg-secondary'}"
+                    th:text="${autoSubmitted ? 'Auto Submitted' : 'Manual Submission'}">Manual Submission</span>
+            </div>
+
+            <div class="alert alert-light border mt-4 mb-0">
+              <div class="fw-semibold mb-1">Submission Reason</div>
+              <div th:text="${submittedReason != null ? submittedReason : 'Submitted by student.'}">Submitted by student.</div>
+            </div>
+
             <!-- Progress Bar -->
             <div class="progress mt-4" style="height: 25px;">
               <div class="progress-bar"
@@ -84,6 +98,9 @@
           <div class="mt-5">
             <a th:href="@{/student/dashboard}" class="btn btn-secondary btn-lg me-2">
               <i class="bi bi-house-door-fill me-2"></i>Back to Dashboard
+            </a>
+            <a th:if="${resultId != null}" th:href="@{/student/feedback/{id}(id=${resultId})}" class="btn btn-outline-dark btn-lg me-2">
+              <i class="bi bi-clipboard-data me-2"></i>Feedback Report
             </a>
             <!-- This 'resultId' is passed as a flash attribute from ExamController -->
             <a th:if="${resultId != null}" th:href="@{/student/review/{id}(id=${resultId})}" class="btn btn-info btn-lg">

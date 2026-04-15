@@ -34,6 +34,9 @@
         <li class="nav-item" sec:authorize="hasRole('ADMIN')">
           <a class="nav-link" th:href="@{/admin/students}">Manage Students</a>
         </li>
+        <li class="nav-item" sec:authorize="hasRole('ADMIN')">
+          <a class="nav-link" th:href="@{/admin/proctoring}">AI Proctoring</a>
+        </li>
 
         <!-- Student Links -->
         <li class="nav-item" sec:authorize="hasRole('STUDENT')">

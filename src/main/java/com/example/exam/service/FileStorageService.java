@@ -7,10 +7,12 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.Base64;
 import java.util.UUID;
 
 @Service
@@ -68,6 +70,34 @@ public class FileStorageService {
 
         } catch (IOException ex) {
             throw new RuntimeException("Could not store file " + uniqueFileName + ". Please try again!", ex);
+        }
+    }
+
+    public String saveBase64Image(String dataUrl, String prefix) {
+        if (dataUrl == null || dataUrl.isBlank()) {
+            return null;
+        }
+
+        String base64Payload = dataUrl;
+        String extension = ".png";
+        int commaIndex = dataUrl.indexOf(',');
+        if (commaIndex >= 0) {
+            String metadata = dataUrl.substring(0, commaIndex);
+            base64Payload = dataUrl.substring(commaIndex + 1);
+            if (metadata.contains("image/jpeg")) {
+                extension = ".jpg";
+            }
+        }
+
+        byte[] decodedBytes = Base64.getDecoder().decode(base64Payload);
+        String uniqueFileName = prefix + "-" + UUID.randomUUID() + extension;
+
+        try {
+            Path targetLocation = this.fileStorageLocation.resolve(uniqueFileName);
+            Files.write(targetLocation, decodedBytes);
+            return "/uploads/" + uniqueFileName;
+        } catch (IOException ex) {
+            throw new RuntimeException("Could not store image " + uniqueFileName + ".", ex);
         }
     }
 }

@@ -5,8 +5,21 @@
  * @param {HTMLFormElement} formElement - The HTML form element to auto-submit when time is up.
  */
 function startTimer(durationInMinutes, displayElement, formElement) {
+    console.log('startTimer called with duration:', durationInMinutes, 'display:', displayElement, 'form:', formElement);
+    
+    if (!displayElement) {
+        console.error('Timer display element not found!');
+        return;
+    }
+    
+    if (!formElement) {
+        console.warn('Form element not provided, auto-submit will not work');
+    }
+    
     let timer = durationInMinutes * 60;
     let minutes, seconds;
+    
+    console.log('Starting timer with', timer, 'seconds');
 
     const interval = setInterval(function () {
         minutes = parseInt(timer / 60, 10);
@@ -18,6 +31,7 @@ function startTimer(durationInMinutes, displayElement, formElement) {
 
         // Update the timer display
         displayElement.textContent = minutes + ":" + seconds;
+        console.log('Timer update:', minutes + ":" + seconds);
 
         // Check if the timer has run out
         if (--timer < 0) {
@@ -26,9 +40,15 @@ function startTimer(durationInMinutes, displayElement, formElement) {
             displayElement.style.color = "red"; // Make it obvious
 
             // !!! THIS IS THE AUTO-SUBMIT !!!
+            console.log('Time\'s up! Auto-submitting exam...');
             alert("Time's up! Your exam will now be submitted."); // Give user a heads-up
-            formElement.submit();
+            if (formElement) {
+                formElement.submit();
+            }
         }
     }, 1000); // Update every second
+    
+    // Return interval ID for potential cleanup
+    return interval;
 }
 
